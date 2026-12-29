@@ -26,23 +26,26 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path "src-tauri/binaries"
 
-          # Fetch whisper.cpp Windows x64 binary from recent releases
-          $whisperReleases = Invoke-RestMethod -Uri "https://github.com"
-          $whisperAsset = $whisperReleases.assets | Where-Object { $_.name -like "*whisper-bin-x64.zip" } | Select-Object -First 1
-          Write-Host "Downloading Whisper: $($whisperAsset.browser_download_url)"
-          Invoke-WebRequest -Uri $whisperAsset.browser_download_url -OutFile "whisper.zip"
+          $whisperUrl = "https://github.com/ggml-org/whisper.cpp/releases/download/v1.8.4/whisper-bin-x64.zip"
+          Write-Host "Downloading Whisper: $whisperUrl"
+          Invoke-WebRequest -Uri $whisperUrl -OutFile "whisper.zip"
           Expand-Archive -Path "whisper.zip" -DestinationPath "temp_whisper" -Force
-          $whisperExe = Get-ChildItem -Path "temp_whisper" -Filter "whisper-cli.exe" -Recurse | Select-Object -First 1
+          $whisperExe = Get-ChildItem -Path "temp_whisper" -Filter "whisper-cli.exe" -Recurse |
+            Select-Object -First 1
+          if (-not $whisperExe) {
+            $whisperExe = Get-ChildItem -Path "temp_whisper" -Filter "main.exe" -Recurse |
+              Select-Object -First 1
+          }
+          if (-not $whisperExe) { throw "whisper-cli.exe or main.exe was not found" }
           Copy-Item $whisperExe.FullName -Destination "src-tauri/binaries/whisper-cli-x86_64-pc-windows-msvc.exe"
           Get-ChildItem -Path "temp_whisper" -Filter "*.dll" -Recurse | ForEach-Object { Copy-Item $_.FullName -Destination "src-tauri/binaries/" }
 
-          # Fetch llama.cpp Windows x64 CPU binary from recent releases
-          $llamaReleases = Invoke-RestMethod -Uri "https://github.com"
-          $llamaAsset = $llamaReleases.assets | Where-Object { $_.name -like "*bin-win-cpu-x64.zip" } | Select-Object -First 1
-          Write-Host "Downloading Llama: $($llamaAsset.browser_download_url)"
-          Invoke-WebRequest -Uri $llamaAsset.browser_download_url -OutFile "llama.zip"
+          $llamaUrl = "https://github.com/ggml-org/llama.cpp/releases/download/b13559/llama-b13559-bin-win-cpu-x64.zip"
+          Write-Host "Downloading Llama: $llamaUrl"
+          Invoke-WebRequest -Uri $llamaUrl -OutFile "llama.zip"
           Expand-Archive -Path "llama.zip" -DestinationPath "temp_llama" -Force
           $llamaExe = Get-ChildItem -Path "temp_llama" -Filter "llama-cli.exe" -Recurse | Select-Object -First 1
+          if (-not $llamaExe) { throw "llama-cli.exe was not found" }
           Copy-Item $llamaExe.FullName -Destination "src-tauri/binaries/llama-cli-x86_64-pc-windows-msvc.exe"
           Get-ChildItem -Path "temp_llama" -Filter "*.dll" -Recurse | ForEach-Object { Copy-Item $_.FullName -Destination "src-tauri/binaries/" }
 
