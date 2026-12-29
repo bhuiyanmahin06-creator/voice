@@ -21,6 +21,7 @@ use tauri::{
     AppHandle, Emitter, Manager, State, WindowEvent,
 };
 use tauri_plugin_shell::ShellExt;
+use tokio::io::AsyncWriteExt;
 
 const WHISPER_MODEL_URL: &str =
     "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin";
@@ -77,7 +78,6 @@ async fn download_file(
     let mut downloaded = 0_u64;
     while let Some(chunk) = stream.next().await {
         let chunk = chunk.map_err(|error| format!("Download interrupted: {error}"))?;
-        use tokio::io::AsyncWriteExt;
         file.write_all(&chunk)
             .await
             .map_err(|error| format!("Could not write model: {error}"))?;
@@ -384,10 +384,11 @@ pub fn run() {
             let main_window = app
                 .get_webview_window("main")
                 .ok_or("Main window not found")?;
-            main_window.on_window_event(|window, event| {
+            let close_window = main_window.clone();
+            main_window.on_window_event(move |event| {
                 if let WindowEvent::CloseRequested { api, .. } = event {
                     api.prevent_close();
-                    let _ = window.hide();
+                    let _ = close_window.hide();
                 }
             });
 
