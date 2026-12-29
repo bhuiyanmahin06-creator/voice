@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Default permissions for VoiceFlow AI",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    {
+      "identifier": "shell:allow-execute",
+      "allow": [
+        { "name": "binaries/whisper-cli", "sidecar": true, "args": true },
+        { "name": "binaries/llama-cli", "sidecar": true, "args": true }
+      ]
+    }
+  ]
+}

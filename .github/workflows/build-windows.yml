@@ -1,0 +1,57 @@
+name: Build Windows EXE Installer
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-tauri:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Download & Prepare Whisper and Llama Windows Sidecar Binaries
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "src-tauri/binaries"
+
+          $whisperRelease = Invoke-RestMethod -Uri "https://api.github.com/repos/ggerganov/whisper.cpp/releases/latest"
+          $whisperAsset = $whisperRelease.assets | Where-Object { $_.name -like "*whisper-bin-x64.zip" } | Select-Object -First 1
+          Invoke-WebRequest -Uri $whisperAsset.browser_download_url -OutFile "whisper.zip"
+          Expand-Archive -Path "whisper.zip" -DestinationPath "temp_whisper" -Force
+          $whisperExe = Get-ChildItem -Path "temp_whisper" -Filter "whisper-cli.exe" -Recurse | Select-Object -First 1
+          Copy-Item $whisperExe.FullName -Destination "src-tauri/binaries/whisper-cli-x86_64-pc-windows-msvc.exe"
+          Get-ChildItem -Path "temp_whisper" -Filter "*.dll" -Recurse | ForEach-Object { Copy-Item $_.FullName -Destination "src-tauri/binaries/" }
+
+          $llamaRelease = Invoke-RestMethod -Uri "https://api.github.com/repos/ggml-org/llama.cpp/releases/latest"
+          $llamaAsset = $llamaRelease.assets | Where-Object { $_.name -like "*bin-win-cpu-x64.zip" } | Select-Object -First 1
+          Invoke-WebRequest -Uri $llamaAsset.browser_download_url -OutFile "llama.zip"
+          Expand-Archive -Path "llama.zip" -DestinationPath "temp_llama" -Force
+          $llamaExe = Get-ChildItem -Path "temp_llama" -Filter "llama-cli.exe" -Recurse | Select-Object -First 1
+          Copy-Item $llamaExe.FullName -Destination "src-tauri/binaries/llama-cli-x86_64-pc-windows-msvc.exe"
+          Get-ChildItem -Path "temp_llama" -Filter "*.dll" -Recurse | ForEach-Object { Copy-Item $_.FullName -Destination "src-tauri/binaries/" }
+
+      - name: Install Frontend Dependencies
+        run: npm install
+
+      - name: Build Tauri Windows Installer (.exe)
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: v1.0.0
+          releaseName: "VoiceFlow AI v1.0.0"
+          releaseBody: "Offline Smart Voice Keyboard Installer"
+          releaseDraft: false
+          prerelease: false

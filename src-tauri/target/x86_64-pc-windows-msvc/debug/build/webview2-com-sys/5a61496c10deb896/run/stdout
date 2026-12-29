@@ -1,0 +1,2 @@
+cargo:rustc-link-search=native=/workspaces/voice/src-tauri/target/x86_64-pc-windows-msvc/debug/build/webview2-com-sys/5a61496c10deb896/out/x64
+cargo:rustc-link-lib=advapi32
