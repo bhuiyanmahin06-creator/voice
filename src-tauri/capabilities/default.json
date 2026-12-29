@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Default permissions for VoiceFlow AI",
-  "windows": ["main"],
+  "windows": ["main", "mic-overlay"],
   "permissions": [
     "core:default",
     {
@@ -11,6 +11,11 @@
         { "name": "binaries/whisper-cli", "sidecar": true, "args": true },
         { "name": "binaries/llama-cli", "sidecar": true, "args": true }
       ]
-    }
+    },
+    "updater:default",
+    "core:window:allow-set-position",
+    "core:window:allow-show",
+    "core:window:allow-hide",
+    "core:window:allow-set-ignore-cursor-events"
   ]
 }

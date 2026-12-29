@@ -1,8 +1,8 @@
-name: Build Windows EXE Installer
+name: Build and release Windows installer
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -20,53 +20,65 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Download & Prepare Whisper and Llama Windows Sidecar Binaries
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Download Whisper and Llama Windows sidecars
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path "src-tauri/binaries"
+          New-Item -ItemType Directory -Force -Path "src-tauri/binaries" | Out-Null
 
           $whisperUrl = "https://github.com/ggml-org/whisper.cpp/releases/download/v1.8.4/whisper-bin-x64.zip"
-          Write-Host "Downloading Whisper: $whisperUrl"
           Invoke-WebRequest -Uri $whisperUrl -OutFile "whisper.zip"
           Expand-Archive -Path "whisper.zip" -DestinationPath "temp_whisper" -Force
-          $whisperExe = Get-ChildItem -Path "temp_whisper" -Filter "whisper-cli.exe" -Recurse |
-            Select-Object -First 1
+          $whisperExe = Get-ChildItem "temp_whisper" -Filter "whisper-cli.exe" -Recurse | Select-Object -First 1
           if (-not $whisperExe) {
-            $whisperExe = Get-ChildItem -Path "temp_whisper" -Filter "main.exe" -Recurse |
-              Select-Object -First 1
+            $whisperExe = Get-ChildItem "temp_whisper" -Filter "main.exe" -Recurse | Select-Object -First 1
           }
-          if (-not $whisperExe) { throw "whisper-cli.exe or main.exe was not found" }
-          Copy-Item $whisperExe.FullName -Destination "src-tauri/binaries/whisper-cli-x86_64-pc-windows-msvc.exe"
-          Get-ChildItem -Path "temp_whisper" -Filter "*.dll" -Recurse | ForEach-Object { Copy-Item $_.FullName -Destination "src-tauri/binaries/" }
+          if (-not $whisperExe) { throw "Whisper sidecar was not found" }
+          Copy-Item $whisperExe.FullName "src-tauri/binaries/whisper-cli-x86_64-pc-windows-msvc.exe"
+          Get-ChildItem "temp_whisper" -Filter "*.dll" -Recurse | Copy-Item -Destination "src-tauri/binaries/"
 
           $llamaUrl = "https://github.com/ggml-org/llama.cpp/releases/download/b13559/llama-b13559-bin-win-cpu-x64.zip"
-          Write-Host "Downloading Llama: $llamaUrl"
           Invoke-WebRequest -Uri $llamaUrl -OutFile "llama.zip"
           Expand-Archive -Path "llama.zip" -DestinationPath "temp_llama" -Force
-          $llamaExe = Get-ChildItem -Path "temp_llama" -Filter "llama-cli.exe" -Recurse | Select-Object -First 1
-          if (-not $llamaExe) { throw "llama-cli.exe was not found" }
-          Copy-Item $llamaExe.FullName -Destination "src-tauri/binaries/llama-cli-x86_64-pc-windows-msvc.exe"
-          Get-ChildItem -Path "temp_llama" -Filter "*.dll" -Recurse | ForEach-Object { Copy-Item $_.FullName -Destination "src-tauri/binaries/" }
+          $llamaExe = Get-ChildItem "temp_llama" -Filter "llama-cli.exe" -Recurse | Select-Object -First 1
+          if (-not $llamaExe) { throw "Llama sidecar was not found" }
+          Copy-Item $llamaExe.FullName "src-tauri/binaries/llama-cli-x86_64-pc-windows-msvc.exe"
+          Get-ChildItem "temp_llama" -Filter "*.dll" -Recurse | Copy-Item -Destination "src-tauri/binaries/"
 
-      - name: Install Frontend Dependencies
-        run: npm install
+      - name: Configure updater public key
+        shell: pwsh
+        env:
+          UPDATER_PUBLIC_KEY: ${{ secrets.TAURI_SIGNING_PUBLIC_KEY }}
+        run: |
+          if (-not $env:UPDATER_PUBLIC_KEY) {
+            throw "Missing GitHub secret TAURI_SIGNING_PUBLIC_KEY"
+          }
+          $path = "src-tauri/tauri.conf.json"
+          $config = Get-Content $path -Raw
+          $config = $config.Replace("UPDATER_PUBLIC_KEY_PLACEHOLDER", $env:UPDATER_PUBLIC_KEY)
+          Set-Content -Path $path -Value $config -NoNewline
 
-      - name: Build Tauri Windows Installer (.exe)
+      - name: Build, sign, and publish Windows release
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: v1.0.0
-          releaseName: "VoiceFlow AI v1.0.0"
-          releaseBody: "Offline Smart Voice Keyboard Installer"
+          tagName: v1.1.0
+          releaseName: "VoiceFlow AI v1.1.0"
+          releaseBody: "VoiceFlow AI v1.1.0 with in-app updates"
           releaseDraft: false
           prerelease: false
 
-      - name: Upload Windows Installer Artifact
+      - name: Upload Windows installer artifact
         uses: actions/upload-artifact@v4
         with:
           name: VoiceFlow-AI-Windows-Installer
