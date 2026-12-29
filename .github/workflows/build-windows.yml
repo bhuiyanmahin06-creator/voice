@@ -26,16 +26,16 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path "src-tauri/binaries"
 
-          $whisperRelease = Invoke-RestMethod -Uri "https://api.github.com/repos/ggerganov/whisper.cpp/releases/latest"
-          $whisperAsset = $whisperRelease.assets | Where-Object { $_.name -like "*whisper-bin-x64.zip" } | Select-Object -First 1
+          $whisperReleases = Invoke-RestMethod -Uri "https://github.com"
+          $whisperAsset = $whisperReleases.assets | Where-Object { $_.name -like "*whisper-bin-x64.zip" } | Select-Object -First 1
           Invoke-WebRequest -Uri $whisperAsset.browser_download_url -OutFile "whisper.zip"
           Expand-Archive -Path "whisper.zip" -DestinationPath "temp_whisper" -Force
           $whisperExe = Get-ChildItem -Path "temp_whisper" -Filter "whisper-cli.exe" -Recurse | Select-Object -First 1
           Copy-Item $whisperExe.FullName -Destination "src-tauri/binaries/whisper-cli-x86_64-pc-windows-msvc.exe"
           Get-ChildItem -Path "temp_whisper" -Filter "*.dll" -Recurse | ForEach-Object { Copy-Item $_.FullName -Destination "src-tauri/binaries/" }
 
-          $llamaRelease = Invoke-RestMethod -Uri "https://api.github.com/repos/ggml-org/llama.cpp/releases/latest"
-          $llamaAsset = $llamaRelease.assets | Where-Object { $_.name -like "*bin-win-cpu-x64.zip" } | Select-Object -First 1
+          $llamaReleases = Invoke-RestMethod -Uri "https://github.com"
+          $llamaAsset = $llamaReleases.assets | Where-Object { $_.name -like "*win-cpu-x64.zip" } | Select-Object -First 1
           Invoke-WebRequest -Uri $llamaAsset.browser_download_url -OutFile "llama.zip"
           Expand-Archive -Path "llama.zip" -DestinationPath "temp_llama" -Force
           $llamaExe = Get-ChildItem -Path "temp_llama" -Filter "llama-cli.exe" -Recurse | Select-Object -First 1
