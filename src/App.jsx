@@ -4,6 +4,8 @@ import { listen } from "@tauri-apps/api/event";
 import { check } from "@tauri-apps/plugin-updater";
 import "./App.css";
 
+const UPDATES_ENABLED = false;
+
 function MicrophoneOverlay() {
   return (
     <div className="mic-overlay" aria-hidden="true">
@@ -34,9 +36,11 @@ export default function App() {
     const unlistenDownload = listen("download-status", (e) => setDownloadMsg(e.payload));
     const unlistenRec = listen("recording-state", (e) => setIsRecording(e.payload));
     const unlistenError = listen("app-error", (event) => setAppError(String(event.payload)));
-    check()
-      .then((nextUpdate) => setUpdate(nextUpdate))
-      .catch((error) => console.warn("Could not check for updates:", error));
+    if (UPDATES_ENABLED) {
+      check()
+        .then((nextUpdate) => setUpdate(nextUpdate))
+        .catch((error) => console.warn("Could not check for updates:", error));
+    }
     return () => {
       unlistenDownload.then((f) => f());
       unlistenRec.then((f) => f());
@@ -84,7 +88,7 @@ export default function App() {
   };
 
   const handleInstallUpdate = async () => {
-    if (!update) return;
+    if (!UPDATES_ENABLED || !update) return;
     setUpdating(true);
     try {
       await update.downloadAndInstall();
