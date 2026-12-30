@@ -478,6 +478,7 @@ async fn run_pipeline(app: AppHandle, mode: String) -> Result<(), String> {
     let mut dll_search_paths = std::env::var_os("PATH")
         .map(|existing| std::env::split_paths(&existing).collect::<Vec<_>>())
         .unwrap_or_default();
+    dll_search_paths.push(resource_dir.join("binaries"));
     dll_search_paths.push(resource_dir);
     dll_search_paths.push(executable_dir);
     let path = std::env::join_paths(dll_search_paths)
