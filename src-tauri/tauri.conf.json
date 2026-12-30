@@ -41,7 +41,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "UPDATER_PUBLIC_KEY_PLACEHOLDER",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDA0MjMwRTdDRDY5NzE3NkIKUldSckY1ZldmQTRqQkwxU1B4Z1ZWbzQyaDJPQVZyUUR2R3hrV01KRGZoSHljVDlGdjNMaEtzOUcK",
       "endpoints": [
         "https://github.com/bhuiyanmahin06-creator/voice/releases/latest/download/latest.json"
       ],
