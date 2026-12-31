@@ -32,7 +32,7 @@ jobs:
 
           # Static build: whisper-cli needs no ggml DLLs, so they cannot clash with llama.cpp's
           git clone --depth 1 --branch v1.8.4 https://github.com/ggml-org/whisper.cpp temp_whisper
-          cmake -S temp_whisper -B temp_whisper/build -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DWHISPER_BUILD_TESTS=OFF -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+          cmake -S temp_whisper -B temp_whisper/build -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_SSE42=ON -DGGML_AVX=OFF -DGGML_AVX2=OFF -DGGML_BMI2=OFF -DGGML_FMA=OFF -DGGML_F16C=OFF -DGGML_OPENMP=OFF -DWHISPER_BUILD_TESTS=OFF -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
           if ($LASTEXITCODE -ne 0) { throw "Whisper configure failed" }
           cmake --build temp_whisper/build --config Release --target whisper-cli --parallel
           if ($LASTEXITCODE -ne 0) { throw "Whisper build failed" }
