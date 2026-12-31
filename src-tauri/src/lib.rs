@@ -495,7 +495,7 @@ async fn run_pipeline(app: AppHandle, mode: String) -> Result<(), String> {
         .map_err(|error| format!("Could not prepare sidecar DLL search path: {error}"))?;
 
     let whisper_output = shell
-        .sidecar("binaries/whisper-cli")
+        .sidecar("whisper-cli")
         .map_err(|error| format!("Could not find whisper-cli sidecar: {error}"))?
         .args([
             "-m",
@@ -531,7 +531,7 @@ async fn run_pipeline(app: AppHandle, mode: String) -> Result<(), String> {
     let system_prompt =
         format!("{instruction} Return only the final text, with no explanation or quotation marks.");
     let llama_output = shell
-        .sidecar("binaries/llama-completion")
+        .sidecar("llama-completion")
         .map_err(|error| format!("Could not find llama-completion sidecar: {error}"))?
         .args([
             "-m",
