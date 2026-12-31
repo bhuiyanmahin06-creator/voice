@@ -12,7 +12,7 @@ use enigo::{Direction, Enigo, Key, Keyboard, Settings};
 use futures_util::StreamExt;
 use global_hotkey::{
     hotkey::{Code, HotKey, Modifiers},
-    GlobalHotKeyEvent, GlobalHotKeyManager,
+    GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState,
 };
 use hound::{SampleFormat, WavSpec, WavWriter};
 use tauri::{
@@ -158,10 +158,12 @@ async fn download_file(
         return Err(format!("Download failed with HTTP {}", response.status()));
     }
 
+    let expected = response.content_length();
+    let partial = destination.with_extension("part");
     let mut stream = response.bytes_stream();
-    let mut file = tokio::fs::File::create(destination)
+    let mut file = tokio::fs::File::create(&partial)
         .await
-        .map_err(|error| format!("Could not create {}: {error}", destination.display()))?;
+        .map_err(|error| format!("Could not create {}: {error}", partial.display()))?;
     let mut downloaded = 0_u64;
     while let Some(chunk) = stream.next().await {
         let chunk = chunk.map_err(|error| format!("Download interrupted: {error}"))?;
@@ -179,6 +181,13 @@ async fn download_file(
     file.flush()
         .await
         .map_err(|error| format!("Could not finish model file: {error}"))?;
+    drop(file);
+    if expected.is_some_and(|size| size != downloaded) {
+        return Err("Download was incomplete, please try again".into());
+    }
+    tokio::fs::rename(&partial, destination)
+        .await
+        .map_err(|error| format!("Could not save model file: {error}"))?;
     Ok(())
 }
 
@@ -519,17 +528,22 @@ async fn run_pipeline(app: AppHandle, mode: String) -> Result<(), String> {
         "raw" => "Preserve the transcript closely while correcting only obvious transcription errors.",
         _ => "Remove filler words including um, uh, মানে, আ; resolve self-corrections by keeping the corrected meaning; preserve the speaker's language.",
     };
-    let prompt = format!(
-        "{instruction} Return only the final text, with no explanation or quotation marks.\n\nTranscript:\n{transcript}"
-    );
+    let system_prompt =
+        format!("{instruction} Return only the final text, with no explanation or quotation marks.");
     let llama_output = shell
-        .sidecar("binaries/llama-cli")
-        .map_err(|error| format!("Could not find llama-cli sidecar: {error}"))?
+        .sidecar("binaries/llama-completion")
+        .map_err(|error| format!("Could not find llama-completion sidecar: {error}"))?
         .args([
             "-m",
             llama_model.to_string_lossy().as_ref(),
+            "-sys",
+            system_prompt.as_str(),
             "-p",
-            prompt.as_str(),
+            transcript.as_str(),
+            "-cnv",
+            "-st",
+            "--no-display-prompt",
+            "--simple-io",
             "--temp",
             "0.2",
             "-n",
@@ -545,7 +559,11 @@ async fn run_pipeline(app: AppHandle, mode: String) -> Result<(), String> {
             String::from_utf8_lossy(&llama_output.stderr)
         ));
     }
-    let final_text = String::from_utf8_lossy(&llama_output.stdout)
+    let stdout = String::from_utf8_lossy(&llama_output.stdout);
+    let text = stdout.trim();
+    let final_text = text
+        .strip_suffix("[end of text]")
+        .unwrap_or(text)
         .trim()
         .to_string();
     if final_text.is_empty() {
@@ -664,7 +682,7 @@ pub fn run() {
                 thread::spawn(move || {
                     let receiver = GlobalHotKeyEvent::receiver();
                     while let Ok(event) = receiver.recv() {
-                        if event.id == hotkey.id {
+                        if event.id == hotkey.id && event.state == HotKeyState::Pressed {
                             let app = app_handle.clone();
                             tauri::async_runtime::spawn(async move {
                                 let state = app.state::<AppState>();

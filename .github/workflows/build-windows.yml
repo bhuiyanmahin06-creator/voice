@@ -30,24 +30,31 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path "src-tauri/binaries" | Out-Null
 
-          $whisperUrl = "https://github.com/ggml-org/whisper.cpp/releases/download/v1.8.4/whisper-bin-x64.zip"
-          Invoke-WebRequest -Uri $whisperUrl -OutFile "whisper.zip"
-          Expand-Archive -Path "whisper.zip" -DestinationPath "temp_whisper" -Force
-          $whisperExe = Get-ChildItem "temp_whisper" -Filter "whisper-cli.exe" -Recurse | Select-Object -First 1
-          if (-not $whisperExe) {
-            $whisperExe = Get-ChildItem "temp_whisper" -Filter "main.exe" -Recurse | Select-Object -First 1
-          }
-          if (-not $whisperExe) { throw "Whisper sidecar was not found" }
-          Copy-Item $whisperExe.FullName "src-tauri/binaries/whisper-cli-x86_64-pc-windows-msvc.exe"
-          Get-ChildItem "temp_whisper" -Filter "*.dll" -Recurse | Copy-Item -Destination "src-tauri/binaries/"
+          # Static build: whisper-cli needs no ggml DLLs, so they cannot clash with llama.cpp's
+          git clone --depth 1 --branch v1.8.4 https://github.com/ggml-org/whisper.cpp temp_whisper
+          cmake -S temp_whisper -B temp_whisper/build -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DWHISPER_BUILD_TESTS=OFF -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+          if ($LASTEXITCODE -ne 0) { throw "Whisper configure failed" }
+          cmake --build temp_whisper/build --config Release --target whisper-cli --parallel
+          if ($LASTEXITCODE -ne 0) { throw "Whisper build failed" }
+          Copy-Item "temp_whisper/build/bin/Release/whisper-cli.exe" "src-tauri/binaries/whisper-cli-x86_64-pc-windows-msvc.exe"
 
           $llamaUrl = "https://github.com/ggml-org/llama.cpp/releases/download/b13559/llama-b13559-bin-win-cpu-x64.zip"
           Invoke-WebRequest -Uri $llamaUrl -OutFile "llama.zip"
           Expand-Archive -Path "llama.zip" -DestinationPath "temp_llama" -Force
-          $llamaExe = Get-ChildItem "temp_llama" -Filter "llama-cli.exe" -Recurse | Select-Object -First 1
+          $llamaExe = Get-ChildItem "temp_llama" -Filter "llama-completion.exe" -Recurse | Select-Object -First 1
           if (-not $llamaExe) { throw "Llama sidecar was not found" }
-          Copy-Item $llamaExe.FullName "src-tauri/binaries/llama-cli-x86_64-pc-windows-msvc.exe"
+          Copy-Item $llamaExe.FullName "src-tauri/binaries/llama-completion-x86_64-pc-windows-msvc.exe"
           Get-ChildItem "temp_llama" -Filter "*.dll" -Recurse | Copy-Item -Destination "src-tauri/binaries/"
+
+      - name: Check that the sidecars start
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "smoke" | Out-Null
+          Copy-Item "src-tauri/binaries/*" "smoke/"
+          & "./smoke/whisper-cli-x86_64-pc-windows-msvc.exe" --help
+          if ($LASTEXITCODE -ne 0) { throw "whisper-cli does not start" }
+          & "./smoke/llama-completion-x86_64-pc-windows-msvc.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw "llama-completion does not start" }
 
       - name: Build Windows installer
         run: npm run tauri -- build

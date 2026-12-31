@@ -9,7 +9,7 @@
       "identifier": "shell:allow-execute",
       "allow": [
         { "name": "binaries/whisper-cli", "sidecar": true, "args": true },
-        { "name": "binaries/llama-cli", "sidecar": true, "args": true }
+        { "name": "binaries/llama-completion", "sidecar": true, "args": true }
       ]
     },
     "updater:default",

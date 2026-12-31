@@ -28,11 +28,11 @@
     "createUpdaterArtifacts": false,
     "externalBin": [
       "binaries/whisper-cli",
-      "binaries/llama-cli"
+      "binaries/llama-completion"
     ],
-    "resources": [
-      "binaries/*.dll"
-    ],
+    "resources": {
+      "binaries/*.dll": "./"
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
