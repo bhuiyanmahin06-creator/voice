@@ -523,6 +523,10 @@ async fn run_pipeline(app: AppHandle, mode: String) -> Result<(), String> {
         return Err("Whisper did not return any speech".into());
     }
 
+    if mode == "raw" {
+        return paste_text(transcript);
+    }
+
     let instruction = match mode.as_str() {
         "formal" => "Rewrite the transcript as polished, formal text.",
         "raw" => "Preserve the transcript closely while correcting only obvious transcription errors.",
@@ -570,6 +574,10 @@ async fn run_pipeline(app: AppHandle, mode: String) -> Result<(), String> {
         return Err("Qwen did not return formatted text".into());
     }
 
+    paste_text(final_text)
+}
+
+fn paste_text(final_text: String) -> Result<(), String> {
     Clipboard::new()
         .map_err(|error| format!("Could not open clipboard: {error}"))?
         .set_text(final_text)
